@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="LinkTalk.Business/LinkTalk.Business.csproj" />
+  <Project Path="LinkTalk.Entity/LinkTalk.Entity.csproj" />
+  <Project Path="LinkTalk.Model/LinkTalk.Model.csproj" />
+  <Project Path="LinkTalk.Service/LinkTalk.Service.csproj" />
+  <Project Path="LinkTalk.WebAPI/LinkTalk.WebAPI.csproj" />
+  <Project Path="LinkTalk.WebUI/LinkTalk.WebUI.csproj" />
+</Solution>

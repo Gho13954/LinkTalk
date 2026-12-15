@@ -1,0 +1,84 @@
+<div id="shell" hidden>
+  <aside>
+    <div class="brand"><img src="{{brand}}" alt=""><span>LinkTalk</span></div>
+    <nav id="adminNav">
+      <button id="userTab" data-icon="accounts" title="用户管理"><span>用户管理</span></button>
+      <button id="reportTab" data-icon="report" title="会话报表"><span>会话报表</span></button>
+      <button id="settingsTab" data-icon="sliders" title="全局参数"><span>全局参数</span></button>
+    </nav>
+
+  </aside>
+  <div id="shade" hidden></div>
+  <main>
+    <header>
+      <button id="menu" class="icon" data-icon="collapse" title="收起"></button>
+      <span>管理后台</span>
+      <button class="theme icon" title="切换日夜主题"></button>
+      <button id="profile" popovertarget="profileMenu" title="管理员"><span class="adminAvatar">管</span><span id="ownerName">管理员</span></button>
+    </header>
+    <section id="management">
+      <h1 id="title"></h1>
+      <form id="query" class="box">
+        <div id="userFilters">
+          <label>账号<input type="search" id="accountFilter" autocomplete="off"></label>
+          <label>姓名<input type="search" id="nameFilter" autocomplete="off"></label>
+          <label>状态<select id="statusFilter"><option value="">全部状态</option><option>在线</option><option>离线</option></select></label>
+        </div>
+        <div class="actions"><button class="primary" data-icon="search">查询</button><button type="reset" data-icon="reset">重置</button></div>
+      </form>
+      <section class="box" id="results">
+        <div class="actions">
+          <button id="newUser" data-icon="newUser">新增</button>
+          <button id="editUser" data-icon="edit" disabled>编辑</button>
+          <button id="resetPassword" title="重置密码" data-icon="key" disabled>重置</button>
+          <button id="sort" data-icon="sort">排序</button>
+        </div>
+        <div class="table"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
+        <div class="actions pager">
+          <span id="pages"></span>
+          <button id="prev" data-icon="previous">上一页</button>
+          <button id="next" data-icon="next">下一页</button>
+        </div>
+      </section>
+      <div id="charts" hidden>
+        <div id="summary" class="box">
+          <div><span>消息数</span><strong id="totalCount">—</strong></div>
+          <div><span>会话数</span><strong id="roomCount">—</strong></div>
+          <div><span>发言人数</span><strong id="senderCount">—</strong></div>
+          <button id="export" data-icon="download">导出</button>
+        </div>
+        <div class="box chart">
+          <h2>消息趋势</h2>
+          <div id="trend" aria-label="消息量柱状图"></div>
+          <div id="detail" aria-live="polite"></div>
+        </div>
+        <div class="box chart">
+          <h2>消息占比</h2>
+          <div id="share"></div>
+          <div id="legend"></div>
+        </div>
+      </div>
+      <form id="limits" hidden>
+        <div class="box setting">
+          <label for="limit">会话保留数</label>
+          <input id="limit" required type="number" min="1" max="5000" step="1">
+        </div>
+        <div class="box setting">
+          <label for="noteLimit">笔记上限（篇/人）</label>
+          <input id="noteLimit" required type="number" min="1" max="5000" step="1">
+        </div>
+        <button class="primary" data-icon="save">保存</button>
+      </form>
+    </section>
+  </main>
+</div>
+<dialog id="modal">
+  <div class="dialogHead"><h2 id="modalTitle"></h2><button class="icon" id="close" title="关闭" data-icon="x"></button></div>
+  <form id="editor" method="post">
+    <label>账号<input name="account" required maxlength="32" autocomplete="off"></label>
+    <label>姓名<input name="name" required maxlength="24"></label>
+    <label id="initialPassword">初始密码<input name="password" type="password" minlength="6" maxlength="128" autocomplete="new-password"></label>
+    <div id="editError" role="alert"></div>
+    <button class="primary" data-icon="save">保存</button>
+  </form>
+</dialog>

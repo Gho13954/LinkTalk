@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{title}}</title>
+<link rel="icon" sizes="any" type="image/svg+xml" href="{{brand}}">
+<link rel="stylesheet" href="/app.css">
+{{css}}
+<script defer src="/credentials.js"></script>
+<script defer src="/common.js"></script>
+<script defer src="/{{script}}.js"></script>
+</head>
+<body>
+<section id="auth" hidden>
+  <button class="theme icon" title="切换日夜主题" data-icon="moon"></button>
+  <div class="welcome">
+    <div class="poster">
+      <div class="brand"><img src="{{brand}}" alt="">LinkTalk</div>
+      <svg class="sky" viewBox="0 0 400 470" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="wing" x1="118" y1="137" x2="303" y2="270" gradientUnits="userSpaceOnUse"><stop stop-color="#75b9ff"/><stop offset="1" stop-color="#1253ed"/></linearGradient>
+          <linearGradient id="paper" x2=".8" y2=".9"><stop stop-color="#fff"/><stop offset="1" stop-color="#d5e8ff"/></linearGradient>
+        </defs>
+        <circle cx="207" cy="230" r="150" fill="#fff" opacity=".19"/>
+        <circle cx="207" cy="230" r="117" fill="#fff" opacity=".23"/>
+        <path d="M-38 422C121 382 130 272 66 300C21 322 112 376 193 260" stroke="#5386ee" stroke-dasharray="6 8" stroke-width="2.6" stroke-linecap="round"/>
+        <g transform="translate(0 -14)">
+          <path d="M94 214L321 138L204 283L171 250Z" fill="url(#paper)"/>
+          <path d="M171 250L321 138L189 305Z" fill="#699ffe"/>
+          <path d="M189 305L201 263L321 138Z" fill="#1b50c6"/>
+          <path d="M202 262L321 138L265 304Z" fill="url(#wing)"/>
+        </g>
+        <path d="M85 132v24m-12-12h24M316 326v16m-8-8h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        <g fill="#679bf9"><circle cx="146" cy="108" r="4"/><circle cx="347" cy="217" r="3"/><circle cx="233" cy="331" r="4"/></g>
+        <path d="M-30 496V375L126 430L285 368L440 411V496" fill="#8db5ff" opacity=".23"/>
+        <path d="M-20 428L100 388L270 437L440 379V496H-20" fill="#719ff7" opacity=".21"/>
+      </svg>
+      
+    </div>
+    <form id="login" method="post" autocomplete="{{autocomplete}}">
+      <div class="brand mobile"><img src="{{brand}}" alt="">LinkTalk</div>
+      <h1 id="loginTitle">登录</h1>
+      
+      <label>账号<input name="account" required maxlength="32" placeholder="请输入账号" autocomplete="{{accountHint}}" autocapitalize="none" spellcheck="false"></label>
+      <label>密码<input name="password" type="password" required maxlength="128" placeholder="请输入密码" autocomplete="{{passwordHint}}"></label>
+      {{remember}}
+      <div id="loginError" role="alert"></div>
+      <button class="primary" type="submit" id="enter">登录</button>
+    </form>
+  </div>
+</section>
+<dialog id="loginFailure" role="alertdialog" aria-labelledby="failureTitle" aria-describedby="failureMessage">
+  <form method="dialog">
+    <h2 id="failureTitle"><span data-icon="info"></span><span id="failureLabel">登录失败</span></h2>
+    <p id="failureMessage"></p>
+    <button class="primary" autofocus>确定</button>
+  </form>
+</dialog>
+{{body}}
+<div id="profileMenu" popover>
+  <button id="changePassword" data-icon="key">修改密码</button>
+  <button id="logout" data-icon="logout">登出</button>
+</div>
+<dialog id="passwordBox" aria-labelledby="passwordTitle">
+  <div class="dialogHead"><h2 id="passwordTitle">修改密码</h2><button class="icon" id="closePassword" title="关闭" data-icon="x"></button></div>
+  <form id="passwordForm" method="post">
+    <input name="account" autocomplete="username" hidden>
+    <label id="currentField">当前密码<input name="currentPassword" type="password" required maxlength="128" autocomplete="current-password"></label>
+    <label>新密码<input name="newPassword" type="password" required minlength="6" maxlength="128" autocomplete="new-password"></label>
+    <label>确认密码<input name="confirmPassword" type="password" required minlength="6" maxlength="128" autocomplete="new-password"></label>
+    <div id="passwordError" role="alert"></div>
+    <button class="primary" data-icon="save">保存</button>
+  </form>
+</dialog>
+
+<div id="toast" hidden role="status"></div>
+</body>
+</html>

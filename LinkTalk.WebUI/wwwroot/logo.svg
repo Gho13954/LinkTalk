@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs><linearGradient id="chat" x2=".85" y2="1"><stop stop-color="#60abff"/><stop offset="1" stop-color="#2258e5"/></linearGradient></defs>
+<path d="M16 14h21a9 9 0 0 1 9 9v8a9 9 0 0 1-7 8l1 6-11-6H16a9 9 0 0 1-9-9v-7a9 9 0 0 1 9-9" fill="#8ac8ff"/>
+<path d="M13 3h14c7 0 12 5 12 12v7c0 7-5 12-12 12h-8L6 42l2-10a12 12 0 0 1-7-11v-6C1 8 6 3 13 3" fill="url(#chat)"/>
+<path d="M11 18.8l5.8 5.5L29 12.8" fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

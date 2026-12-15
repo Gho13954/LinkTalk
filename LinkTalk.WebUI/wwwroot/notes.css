@@ -1,0 +1,59 @@
+#noteList {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
+.noteRow {width:100%;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;text-align:left;padding:15px 18px;border-left:3px solid transparent}
+.noteRow:hover {background:var(--hover)}
+.noteRow[aria-current=true] {background:var(--tint);border-left-color:var(--accent)}
+.noteRow b,.noteRow small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.noteRow b {font-size:15px;font-weight:600}
+.noteRow small {grid-column:1/-1;font-size:13px}
+.noteRow time {color:var(--muted);align-self:center;padding:0}
+#noteQuota {padding:13px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#noteActions {flex:1;display:flex;align-items:center;gap:4px;min-width:0}
+.noteTabs {display:flex;padding:3px;margin-right:auto;background:var(--canvas);border-radius:9px}
+.noteTabs button {height:30px;padding:0 16px;color:var(--muted);font-weight:500;border-radius:7px}
+.noteTabs button[aria-pressed=true] {background:var(--panel);box-shadow:0 1px 4px #16294416;color:var(--accent)}
+#deleteNote:hover {color:var(--red)}
+#saveNote {margin-left:9px;min-height:35px;padding:6px 15px}
+#noteEditor {background:var(--surface);min-height:0;min-width:0;overflow:hidden}
+#notePage {max-width:960px;height:100%;margin:auto;display:flex;flex-direction:column;padding:clamp(18px,4vw,48px) clamp(20px,5vw,60px) 0}
+#noteTitle,#noteBody {border:0;box-shadow:none;padding:0;color:var(--text);background:transparent;border-radius:0;caret-color:var(--accent)}
+#noteTitle {flex:none;font-size:clamp(23px,2.3vw,30px);font-weight:650;letter-spacing:.01em;line-height:1.45;padding-bottom:15px}
+#noteTitle[readonly]:placeholder-shown {display:none}
+#noteTools {display:flex;gap:6px;padding:7px 0;border-block:1px solid var(--line)}
+#noteTools button {height:32px;width:34px;color:var(--muted);border-radius:6px}
+#noteTools svg {width:18px;height:18px}
+#noteTools button:hover {background:var(--tint);color:var(--accent)}
+#noteBody,#notePreview {font-size:16px;line-height:1.85;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:20px 4px 44px 0;tab-size:4}
+#noteBody {resize:none}
+#notePreview {border-top:1px solid var(--line)}
+#notePreview:focus-visible {outline:0}
+#notePreview :is(h1,h2,h3,h4,h5,h6) {margin:1.3em 0 .6em;line-height:1.4}
+#notePreview h1 {font-size:1.55em}
+#notePreview h2 {font-size:1.3em}
+#notePreview p {color:inherit;margin:.85em 0}
+#notePreview > :first-child {margin-top:0}
+#notePreview ul,#notePreview ol {padding-left:1.5em}
+#notePreview a {display:inline;color:var(--accent);text-decoration:underline}
+#notePreview :is(pre,code) {font:14px/1.65 ui-monospace,Consolas,monospace;background:var(--canvas);padding:.16em .4em;border-radius:5px}
+#notePreview pre {padding:14px 18px;overflow:auto;border-radius:9px}
+#notePreview pre code {padding:0}
+#notePreview blockquote {margin:1em 0;border-left:3px solid var(--accent);padding:1px 16px;color:var(--muted);background:var(--hover)}
+#notePreview table {border-collapse:collapse;max-width:100%;display:block;overflow:auto}
+#notePreview th,#notePreview td {border:1px solid var(--line);padding:6px 14px}
+#notePreview th {background:var(--canvas)}
+#notePreview hr {border:0;border-top:1px solid var(--line);margin:1.6em 0}
+@media(max-width:740px) {
+  #noteActions {gap:0}
+  #noteActions .icon {width:32px}
+  .noteTabs button {padding:0 9px}
+  #saveNote {padding:5px 11px;margin-left:4px}
+  #saveNote svg {display:none}
+  .noteRow {padding:12px 10px}
+  .wideRail .noteRow time {display:none}
+  .wideRail .noteRow b {grid-column:1/-1}
+}
+@media(max-width:365px) {
+  #noteActions .icon {width:28px}
+  .noteTabs button {padding:0 5px}
+  #saveNote {padding:4px 7px}
+  header:has(#noteActions:not([hidden])) {gap:2px;padding:0 4px}
+}
