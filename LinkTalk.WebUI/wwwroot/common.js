@@ -1,7 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  former:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
   notebook:'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6V3zM3 7h5m-5 5h5m-5 5h5m3-10h5m-5 4h3',
+  textFile:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6',
   upload:'M12 16V3L7 8m5-5 5 5M4 16v5h16v-5',
   trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   heading:'M5 4v16M19 4v16M5 12h14',
@@ -69,6 +71,25 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').hidden = true,3200);
 }
+async function showMessage(title, message, action) {
+  const box=$('messageBox'), cancel=$('messageCancel'), accept=$('messageAccept');
+  const closed=()=>new Promise(resolve=>box.addEventListener('close',resolve,{once:true}));
+  while (box.open) await closed();
+  const destructive=action==='删除';
+  box.classList.toggle('destructive',destructive);
+  $('messageIcon').innerHTML=icon(destructive?'trash':'info');
+  $('messageTitle').textContent=title;
+  $('messageBody').textContent=message;
+  cancel.hidden=!action;
+  cancel.autofocus=!!action;
+  accept.autofocus=!action;
+  accept.textContent=action || '确定';
+  // Escape leaves returnValue unchanged, so never reuse a previous confirmation.
+  box.returnValue='';
+  box.showModal();
+  await closed();
+  return box.returnValue==='accept';
+}
 function signOut(reason) {
   if (!token) return;
   token = null;
@@ -114,11 +135,11 @@ async function showLogin() {
   const info = await api('Account/SetupStatus');
   const fields=$('login').elements;
   setup = info.required && adminPage;
-  $('loginError').textContent = sessionStorage.getItem(noticeKey) || '';
+  const notices=[sessionStorage.getItem(noticeKey)];
   sessionStorage.removeItem(noticeKey);
   if (info.required) {
     if (!adminPage || !info.local) {
-      $('loginError').textContent = '请先由管理员在服务器本机初始化';
+      notices.push('请先由管理员在服务器本机初始化');
       $('enter').disabled = true;
     } else {
       $('loginTitle').textContent = '创建管理员';
@@ -138,18 +159,19 @@ async function showLogin() {
         fields.password.value=saved.password;
         $('remember').checked=true;
       }
-    } catch { $('loginError').textContent='无法读取保存的密码，请重新输入'; }
+    } catch { notices.push('无法读取保存的密码，请重新输入'); }
   }
   if (remembered && !remembered.available) {
     $('remember').disabled=true;
     $('rememberLabel').title='请使用 HTTPS 或本机地址';
   }
   $('auth').hidden=false;
+  for (const message of notices) if (message) await showMessage('登录提示',message);
 }
 if (remembered) $('remember').onchange=async e=>{
   if (!e.target.checked) {
     try { await remembered.clear(); }
-    catch { $('loginError').textContent='无法移除保存的密码，请清除本站数据'; }
+    catch { await showMessage('登录提示','无法移除保存的密码，请清除本站数据'); }
   }
 };
 $('login').onsubmit = async e => {
@@ -157,7 +179,6 @@ $('login').onsubmit = async e => {
   if ($('enter').disabled) return;
   const fields=e.target.elements;
   const data={account:fields.account.value.trim(),password:fields.password.value,admin:adminPage};
-  $('loginError').textContent='';
   $('enter').disabled=true;
   try {
     if (setup) { await api('Account/Setup',data); setup=false; }
@@ -170,18 +191,14 @@ $('login').onsubmit = async e => {
     location.reload();
   } catch (err) {
     $('enter').disabled=false;
-    $('failureLabel').textContent=setup?'创建失败':'登录失败';
-    $('failureMessage').textContent=err.message;
-    $('loginFailure').showModal();
+    await showMessage(setup?'创建失败':'登录失败',err.message);
+    fields.password.focus();
+    fields.password.select();
   }
-};
-$('loginFailure').onclose=()=>{
-  const password=$('login').elements.password;
-  password.focus();
-  password.select();
 };
 $('logout').onclick = async () => {
   $('profileMenu').hidePopover?.();
+  if (!adminPage && !await notebook.canLeave()) return;
   try { await api('Account/Logout',{}); signOut(); } catch(err) { toast(err.message); }
 };
 
@@ -195,18 +212,22 @@ function showPasswordForm(member) {
   $('passwordTitle').textContent=member?'重置密码 · '+target.account:'修改密码';
   $('currentField').hidden=form.elements.currentPassword.disabled=!!member;
   form.elements.currentPassword.required=!member;
-  $('passwordError').textContent='';
   $('passwordBox').showModal();
   (member?form.elements.newPassword:form.elements.currentPassword).focus();
 }
-$('changePassword').onclick=()=>showPasswordForm();
+$('changePassword').onclick=async()=>{
+  if (!adminPage && !await notebook.canLeave()) return;
+  showPasswordForm();
+};
 $('closePassword').onclick=()=>$('passwordBox').close();
 $('passwordBox').onclose=()=>$('passwordForm').reset();
 $('passwordForm').onsubmit=async e=>{
   e.preventDefault();
   const f=e.target.elements;
   if (f.newPassword.value!==f.confirmPassword.value) {
-    $('passwordError').textContent='两次输入的密码不一致';
+    await showMessage('密码提示','两次输入的密码不一致');
+    f.confirmPassword.focus();
+    f.confirmPassword.select();
     return;
   }
   const submit=e.target.querySelector('.primary');
@@ -225,7 +246,7 @@ $('passwordForm').onsubmit=async e=>{
     if (remembered) await remembered.clear().catch(()=>{});
     signOut('密码已修改，请重新登录。');
   } catch(err) {
-    $('passwordError').textContent=err.message;
+    await showMessage('保存失败',err.message);
   } finally {
     changingPassword=false;
     submit.disabled=false;
@@ -236,13 +257,17 @@ function permission() {
   if (!window.isSecureContext || !('Notification' in window)) return 'unsupported';
   return Notification.permission;
 }
+const visibleNotices=new Map();
 function notify(m,id) {
   if (permission()!=='granted') return;
   const display = () => {
+    if (!user(m.from) || !token) return;
     if (m.id<=Number(localStorage[key('notified'+id)]||0)) return;
     const title = (id?'':'广播 · ')+user(m.from).name;
     const notification = new Notification(title,{icon:document.querySelector('link[rel=icon]').href,body:id?'发来一条私信':'发来一条新消息',tag:key('message'+m.id)});
     localStorage[key('notified'+id)]=m.id;
+    visibleNotices.set(notification,m.from);
+    notification.onclose=()=>visibleNotices.delete(notification);
     notification.onclick = () => {
       window.focus();
       openPeer(id);
@@ -256,12 +281,27 @@ function notify(m,id) {
 }
 
 let revision = 0;
+async function clearRemovedAccount() {
+  const account=user(state.me)?.account;
+  for (const notice of visibleNotices.keys()) notice.close();
+  for (const name of Object.keys(localStorage)) if (name.startsWith(key(''))) localStorage.removeItem(name);
+  try {
+    const saved=await remembered?.load();
+    if (saved && saved.account.toLowerCase()===account?.toLowerCase()) await remembered.clear();
+  } finally { signOut('账号已删除，当前登录已退出。'); }
+}
 async function refresh() {
   const version = ++revision;
   const data = await api(section+'/State');
   if (version!==revision) return;
+  const previous=state;
   state = data;
   if (user(state.me)?.admin!==adminPage) return signOut();
+  if (!adminPage && previous) {
+    const ids=new Set(state.users.map(u=>u.id));
+    const removed=previous.users.filter(u=>!ids.has(u.id));
+    if (removed.length) removePeers(removed.map(u=>u.id));
+  }
   paint();
 }
 async function stream() {
@@ -288,6 +328,7 @@ async function stream() {
         buffer=lines.pop();
         for (const line of lines) {
           const update=JSON.parse(line);
+          if (update.kind==='removed') return clearRemovedAccount();
           if (update.kind==='ping') continue;
           if (update.kind==='report') { if (adminPage) reportChanged(); continue; }
           if (update.kind==='message') { if (!adminPage) receive(update.message); continue; }

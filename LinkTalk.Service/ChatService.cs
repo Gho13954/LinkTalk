@@ -6,16 +6,22 @@ namespace LinkTalk.Service;
 public sealed class ChatService
 {
     readonly FileService files;
+    readonly NoteService notes;
+    const string DeletionFile = "pending-delete.json";
+    HashSet<int> pending = [];
+    int lastUserId;
     readonly Dictionary<string, MessageEntity[]> rooms = new();
     long lastId;
     public SettingsEntity Settings { get; private set; }
     public UserEntity[] Users { get; private set; }
     public SessionEntity[] Sessions { get; private set; }
 
-    public ChatService(FileService files)
+    public ChatService(FileService files, NoteService notes)
     {
         this.files = files;
+        this.notes = notes;
         Users = files.Read<UserEntity[]>("users.json", []);
+        lastUserId = Math.Max(files.Read("last-user-id.json", 0), Users.Select(u => u.Id).DefaultIfEmpty().Max());
         if (Users.Any(u => u.Admin && u.Name != "管理员") || Users.Count(u => u.Admin) > 1)
         {
             var owner = Users.First(u => u.Admin && u.Enabled);
@@ -36,19 +42,51 @@ public sealed class ChatService
             rooms[file] = messages;
             if (messages.Length > 0) lastId = Math.Max(lastId, messages[^1].Id);
         }
+        pending = files.Read<HashSet<int>>(DeletionFile, []);
+        FinishDeletion();
         TrimRooms();
     }
+
+    public int NextUserId => checked(lastUserId + 1);
 
     public void SaveUsers(UserEntity[] users)
     {
         files.Save("users.json", users);
         Users = users;
+        lastUserId = Math.Max(lastUserId, users.Select(u => u.Id).DefaultIfEmpty().Max());
     }
 
     public void SaveSessions(SessionEntity[] sessions)
     {
         files.Save("sessions.json", sessions);
         Sessions = sessions;
+    }
+
+    public void DeleteUsers(HashSet<int> ids)
+    {
+        // Persist the high-water mark before removing any users, including the highest ID.
+        files.Save("last-user-id.json", lastUserId);
+        files.Save(DeletionFile, ids);
+        pending = ids;
+        FinishDeletion();
+    }
+
+    // A crash can interrupt a multi-file deletion. All steps can safely run again.
+    public void FinishDeletion()
+    {
+        if (pending.Count == 0) return;
+        if (Users.Any(u => u.Admin && pending.Contains(u.Id)) || pending.Any(id => id <= 0))
+            throw new InvalidDataException("删除记录无效");
+        SaveSessions(Sessions.Where(s => !pending.Contains(s.UserId)).ToArray());
+        foreach (var id in pending) notes.Remove(id);
+        foreach (var path in files.PrivateRooms(pending).Distinct().ToArray())
+        {
+            files.Delete(path);
+            rooms.Remove(path);
+        }
+        SaveUsers(Users.Where(u => !pending.Contains(u.Id)).ToArray());
+        files.Delete(DeletionFile);
+        pending = [];
     }
 
     static string Key(int me, int peer) => Path.Combine("rooms",

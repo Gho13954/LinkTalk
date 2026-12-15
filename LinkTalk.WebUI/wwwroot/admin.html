@@ -31,6 +31,7 @@
           <button id="newUser" data-icon="newUser">新增</button>
           <button id="editUser" data-icon="edit" disabled>编辑</button>
           <button id="resetPassword" title="重置密码" data-icon="key" disabled>重置</button>
+          <button id="deleteUsers" data-icon="trash" disabled>删除</button>
           <button id="sort" data-icon="sort">排序</button>
         </div>
         <div class="table"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
@@ -78,7 +79,6 @@
     <label>账号<input name="account" required maxlength="32" autocomplete="off"></label>
     <label>姓名<input name="name" required maxlength="24"></label>
     <label id="initialPassword">初始密码<input name="password" type="password" minlength="6" maxlength="128" autocomplete="new-password"></label>
-    <div id="editError" role="alert"></div>
     <button class="primary" data-icon="save">保存</button>
   </form>
 </dialog>

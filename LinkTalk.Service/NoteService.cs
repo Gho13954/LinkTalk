@@ -1,15 +1,18 @@
-using System.Collections.Concurrent;
 using LinkTalk.Entity;
 
 namespace LinkTalk.Service;
 
+// Open and Remove run under the account lock. File writes only lock the individual notebook.
 public sealed class NoteService(FileService files)
 {
-    // One immutable snapshot and one write lock per member, independent of chat delivery.
-    sealed class Notebook(FileService store, int owner)
+    static string PathFor(int owner) => Path.Combine("notes", $"{owner}.json");
+    readonly Dictionary<int, Notebook> books = new();
+
+    public sealed class Notebook(FileService store, int owner)
     {
-        readonly string path = Path.Combine("notes", $"{owner}.json");
+        readonly string path = PathFor(owner);
         NoteEntity[]? notes;
+        public bool Removed { get; private set; }
 
         public NoteEntity[] Read() => notes ??= store.Read<NoteEntity[]>(path, []);
 
@@ -18,25 +21,26 @@ public sealed class NoteService(FileService files)
             store.Save(path, next);
             notes = next;
         }
-    }
 
-    readonly ConcurrentDictionary<int, Notebook> books = new();
-    Notebook Book(int owner) => books.GetOrAdd(owner, id => new Notebook(files, id));
-
-    public NoteEntity[] List(int owner)
-    {
-        var book = Book(owner);
-        lock (book) return book.Read();
-    }
-
-    public NoteEntity[] Update(int owner, Func<NoteEntity[], NoteEntity[]> change)
-    {
-        var book = Book(owner);
-        lock (book)
+        internal void Retire()
         {
-            var next = change(book.Read());
-            book.Write(next);
-            return next;
+            lock (this)
+            {
+                Removed = true;
+                notes = null;
+            }
         }
+    }
+
+    public Notebook Open(int owner)
+    {
+        if (!books.TryGetValue(owner, out var book)) books[owner] = book = new Notebook(files, owner);
+        return book;
+    }
+
+    public void Remove(int owner)
+    {
+        if (books.Remove(owner, out var book)) book.Retire();
+        files.Delete(PathFor(owner));
     }
 }

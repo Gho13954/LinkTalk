@@ -43,6 +43,13 @@ public class AdminController(AccountBLL accounts, ChatBLL chat) : BaseController
     }
 
     [HttpPost]
+    public TData<bool> DeleteUsers(DeleteUsersParam p)
+    {
+        accounts.DeleteUsers(Token, p);
+        return new(true);
+    }
+
+    [HttpPost]
     public TData<bool> Settings(SettingsParam p)
     {
         chat.Settings(Token, p);

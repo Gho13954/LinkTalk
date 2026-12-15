@@ -6,13 +6,15 @@ const notebook = (()=>{
   // Imported documents must not load remote resources or execute embedded HTML.
   md.renderer.rules.image=(tokens,i)=>md.utils.escapeHtml(tokens[i].content || '图片');
   const nameOf=n=>n.title || n.content.trim().split('\n',1)[0].replace(/^#+\s*/, '').slice(0,80) || '未命名';
-  const canLeave=()=>!busy && (!dirty || confirm('放弃未保存的修改？'));
+  const confirmDiscard=()=>showMessage('放弃修改','放弃这篇笔记未保存的修改？','放弃');
+  const canLeave=()=>!busy && (!dirty || confirmDiscard());
 
   function controls() {
     const full=items.length>=state.noteLimit;
     const empty=!body.value.trim() && !title.value.trim();
     $('noteQuota').textContent=loaded ? items.length+' / '+state.noteLimit+' 篇' : '';
-    $('newNote').disabled=$('importNote').disabled=busy || !loaded || full;
+    $('importNote').disabled=busy || !loaded || full;
+    $('newNote').disabled=$('importNote').disabled || !current;
     $('saveNote').disabled=busy || !dirty || empty || (!current && full);
     $('deleteNote').disabled=busy || !current;
     $('exportNote').disabled=busy || empty;
@@ -75,17 +77,17 @@ const notebook = (()=>{
     finally { busy=false; controls(); }
   }
 
-  $('noteList').onclick=e=>{
+  $('noteList').onclick=async e=>{
     const row=e.target.closest('[data-note]');
     if (!row || busy) return;
     if (row.dataset.note!==current?.id) {
-      if (!canLeave()) return;
+      if (!await canLeave()) return;
       select(items.find(n=>n.id===row.dataset.note));
     }
     closeSide();
   };
-  $('newNote').onclick=()=>{
-    if (!canLeave()) return;
+  $('newNote').onclick=async()=>{
+    if (!await canLeave()) return;
     $('find').value='';
     select(null);
     closeSide();
@@ -112,12 +114,15 @@ const notebook = (()=>{
     finally { busy=false; controls(); }
   };
   $('deleteNote').onclick=async()=>{
-    if (!current || busy || !confirm('删除「'+nameOf(current)+'」？')) return;
+    if (!current || busy) return;
+    const note=current;
+    if (!await showMessage('删除笔记','确定删除「'+nameOf(note)+'」？','删除')) return;
+    if (busy || current!==note) return;
     busy=true;
     controls();
     try {
-      await api('Notes/Delete',{id:current.id,version:current.version});
-      items=items.filter(n=>n.id!==current.id);
+      await api('Notes/Delete',{id:note.id,version:note.version});
+      items=items.filter(n=>n.id!==note.id);
       $('find').value='';
       select(items[0]);
       toast('已删除');
@@ -135,7 +140,7 @@ const notebook = (()=>{
     controls();
     try {
       const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-      if (dirty && !confirm('放弃未保存的修改？')) return;
+      if (dirty && !await confirmDiscard()) return;
       $('find').value='';
       select(null);
       title.value=file.name.replace(/\.[^.]+$/,'').slice(0,title.maxLength);
@@ -146,13 +151,34 @@ const notebook = (()=>{
     } catch { toast('请使用 UTF-8 编码的 Markdown 文件'); }
     finally { busy=false; controls(); }
   };
-  $('exportNote').onclick=()=>{
+  function plainText(content) {
+    const doc=document.createElement('div');
+    doc.innerHTML=md.render(content);
+    for (const link of doc.querySelectorAll('a')) {
+      const href=link.getAttribute('href');
+      if (href && href!==link.textContent) link.append(' ('+href+')');
+    }
+    for (const cell of doc.querySelectorAll('td:not(:last-child),th:not(:last-child)')) cell.append('\t');
+    for (const list of doc.querySelectorAll('ol,ul')) {
+      let index=list.start;
+      for (const li of list.children) li.prepend(list.tagName==='OL' ? String(index++)+'. ' : '• ');
+    }
+    // The renderer already separates block elements and hard line breaks with newlines.
+    return doc.textContent.replace(/\n+$/,'').replace(/\n/g,'\r\n');
+  }
+  function downloadNote(format) {
+    const text=format==='md'?body.value:'\uFEFF'+plainText(body.value);
     const link=document.createElement('a');
-    link.download=nameOf({title:title.value.trim(),content:body.value}).replace(/[\\/:*?"<>|]/g,'_')+'.md';
-    link.href=URL.createObjectURL(new Blob([body.value],{type:'text/markdown;charset=utf-8'}));
+    link.download=nameOf({title:title.value.trim(),content:body.value}).replace(/[\\/:*?"<>|]/g,'_')+'.'+format;
+    link.href=URL.createObjectURL(new Blob([text],{type:format==='md'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8'}));
     link.click();
+    $('exportBox').close();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-  };
+  }
+  $('exportNote').onclick=()=>$('exportBox').showModal();
+  $('closeExport').onclick=()=>$('exportBox').close();
+  $('exportMd').onclick=()=>downloadNote('md');
+  $('exportTxt').onclick=()=>downloadNote('txt');
 
   function format(kind) {
     if (body.readOnly || preview) return;
@@ -180,10 +206,5 @@ const notebook = (()=>{
   window.addEventListener('beforeunload',e=>{
     if (dirty && token) { e.preventDefault(); e.returnValue=true; }
   });
-  for (const id of ['logout','changePassword']) {
-    $(id).addEventListener('click',e=>{
-      if (dirty && !canLeave()) e.stopImmediatePropagation();
-    },true);
-  }
-  return {open,render};
+  return {open,render,canLeave};
 })();

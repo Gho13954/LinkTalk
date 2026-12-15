@@ -8,7 +8,6 @@ function edit(u) {
   $('initialPassword').hidden = fields.password.disabled = !!u;
   fields.password.required = !u;
   fields.password.placeholder = '至少 6 位';
-  $('editError').textContent = '';
   $('modalTitle').textContent = u?'编辑用户':'新增用户';
   $('modal').showModal();
 }
@@ -22,12 +21,13 @@ $('editor').onsubmit = async e => {
     f.reset();
     await refresh();
     toast('用户已保存');
-  } catch(err) { $('editError').textContent=err.message; }
+  } catch(err) { await showMessage('保存失败',err.message); }
 };
 $('limits').onsubmit=async e=>{
   e.preventDefault();
   const historyLimit=+$('limit').value;
-  if (historyLimit<state.historyLimit && !confirm('每个会话只保留最近 '+historyLimit+' 条消息，超出的历史记录将永久删除。确定继续？')) return;
+  if (historyLimit<state.historyLimit && !await showMessage('删除历史记录',
+    '每个会话保留最近 '+historyLimit+' 条，确定删除超出部分？','删除')) return;
   try {
     await api('Admin/Settings',{historyLimit,noteLimit:+$('noteLimit').value});
     await refresh();
@@ -43,6 +43,7 @@ const labels = {user:'用户管理',report:'会话报表',settings:'全局参数
 const userColumns = ['序号','账号','姓名','状态','创建时间','修改时间'];
 const timestamp = value => value ? new Date(value).toLocaleString('sv-SE',{hour12:false}) : '—';
 const selected = new Set();
+let deleting=false;
 const rowKey = item => String(item.id);
 function selection() {
   const rows=$('rows').querySelectorAll('tr[data-key]');
@@ -55,6 +56,7 @@ function selection() {
   $('allRows').indeterminate=selected.size>0 && selected.size<rows.length;
   $('allRows').disabled=!rows.length;
   $('editUser').disabled=$('resetPassword').disabled=selected.size!==1 || user(Number([...selected][0]))?.admin;
+  $('deleteUsers').disabled=deleting || !selected.size;
 }
 $('columns').onchange=e=>{
   selected.clear();
@@ -72,6 +74,21 @@ $('rows').onclick=e=>{
 };
 $('editUser').onclick=()=>{
   if (selected.size===1) edit(user(Number([...selected][0])));
+};
+$('deleteUsers').onclick=async()=>{
+  if (deleting || !selected.size) return;
+  const ids=Array.from(selected,Number);
+  const target=ids.length===1?'「'+user(ids[0]).account+'」':'所选 '+ids.length+' 个用户';
+  if (!await showMessage('删除用户','确定删除'+target+'及其数据？','删除')) return;
+  deleting=true;
+  selection();
+  try {
+    await api('Admin/DeleteUsers',{ids});
+    selected.clear();
+    await refresh();
+    toast('已删除');
+  } catch(err) { await showMessage('删除失败',err.message); }
+  finally { deleting=false; selection(); }
 };
 const statusLabel = u => u.online?'在线':'离线';
 

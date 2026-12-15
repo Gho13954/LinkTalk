@@ -67,7 +67,7 @@ public static class ChatWorkbook
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "广播" };
             int index = 0;
             (string Name, string Account) Person(int id) => id == 0 ? ("全体成员", "—")
-                : people.GetValueOrDefault(id, ($"用户 {id}", $"#{id}"));
+                : people.GetValueOrDefault(id, ("已删除用户", "—"));
 
             void AddSheet(string title, MessageEntity[] records)
             {

@@ -47,6 +47,7 @@ aside {display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:var(-
 .person.active {background:var(--canvas)}
 .avatar {width:45px;height:45px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none;font-weight:550;font-size:17px;color:white}
 .avatar i,.trailing i {width:11px;height:11px;display:block;border-radius:50%;background:var(--green);border:2px solid var(--surface);position:absolute;right:0;bottom:0}
+.avatar.former {background:#8293aa}
 .world {background:linear-gradient(145deg,#61aaff,#2563eb)}
 .world svg {width:25px;height:25px}
 .color0 {background:linear-gradient(145deg,#ffab9a,#da6d84)}

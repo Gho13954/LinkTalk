@@ -80,6 +80,13 @@
     </section>
   </main>
 </div>
+<dialog id="exportBox" aria-labelledby="exportTitle">
+  <div class="dialogHead"><h2 id="exportTitle">导出笔记</h2><button class="icon" id="closeExport" title="关闭" data-icon="x"></button></div>
+  <div class="exportFormats">
+    <button id="exportMd" data-icon="code">Markdown <small>.md</small></button>
+    <button id="exportTxt" data-icon="textFile">纯文本 <small>.txt</small></button>
+  </div>
+</dialog>
 <dialog id="notificationBox" aria-labelledby="notificationTitle">
   <div class="dialogHead"><h2 id="notificationTitle">桌面通知</h2><button type="button" class="icon" id="closeNotice" title="关闭" data-icon="x"></button></div>
   <div class="noticeActions"><span id="noticeStatus" role="status"></span><button class="primary" type="button" id="noticeAction">测试</button></div>

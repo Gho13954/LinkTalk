@@ -130,11 +130,12 @@ public sealed class ChatBLL
         }
     }
 
-    public Channel<UpdateDto> Connect(string token, bool admin)
+    public Channel<UpdateDto> Connect(string token, bool admin, out int member)
     {
         lock (accounts.Gate)
         {
             var session = accounts.Require(token, admin);
+            member = session.UserId;
             var channel = Channel.CreateBounded<UpdateDto>(128);
             clients.Add(channel, session);
             Publish(new("state"));
@@ -162,6 +163,11 @@ public sealed class ChatBLL
     {
         lock (accounts.Gate)
             return clients.TryGetValue(channel, out var session) && accounts.Valid(session);
+    }
+
+    public bool Removed(int member)
+    {
+        lock (accounts.Gate) return !db.Users.Any(u => u.Id == member);
     }
 
     void Publish(UpdateDto update)

@@ -4,6 +4,7 @@ const drafts = new Map();
 let contactsMode = false;
 const inNotes = () => !$('noteEditor').hidden;
 const displayName = u => u.name + (u.id===state.me?'（我）':'');
+const senderName = id => user(id)?.name || '已删除用户';
 const chat = id => state.chats.find(c => c.peer === id);
 const day = value => new Date(value).toLocaleDateString('zh-CN');
 const time = value => new Date(value).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -11,12 +12,13 @@ const shortDate = value => day(value)===day(Date.now()) ? time(value) : new Date
 function avatar(id, dot = false) {
   if (!id) return '<span class="avatar world">'+icon('globe')+'</span>';
   const u = user(id);
+  if (!u) return '<span class="avatar former">'+icon('former')+'</span>';
   return `<span class="avatar color${id%7}">${esc(Array.from(u.name)[0].toUpperCase())}${dot?(u.online?'<i></i>':'<i class="offline"></i>'):''}</span>`;
 }
 function row(id, roster=false) {
   const u = id && user(id), last = chat(id)?.last;
   const unread = last && last.from !== state.me && last.id > Number(localStorage[key('read'+id)] || 0);
-  const intro = last ? (last.from === state.me?'我：':id?'':user(last.from).name+'：') + last.text : '';
+  const intro = last ? (last.from === state.me?'我：':id?'':senderName(last.from)+'：') + last.text : '';
   const sub = roster ? '@'+u.account : (id && !u.enabled ? '不可用' : intro || (id ? (u.online?'在线':'离线') : '全体成员'));
   return `<button class="person ${!roster && peer === id?'active':''}" data-peer="${id}">
     ${avatar(id,true)}<span class="details"><b><span>${id?esc(u.name):'广播'}</span>${id===state.me?'<span class="meTag">我</span>':''}</b><small>${esc(sub)}</small></span>
@@ -83,7 +85,7 @@ function drawHistory(scroll=true) {
     const date = day(m.sentAt), mine = m.from===state.me;
     const divider = previous===date?'':`<div class="date">${date===day(Date.now())?'今天':date}</div>`;
     previous = date;
-    const name = mine || peer ? '' : '<div class="meta">'+esc(user(m.from).name)+'</div>';
+    const name = mine || peer ? '' : '<div class="meta">'+esc(senderName(m.from))+'</div>';
     return divider+`<article class="${mine?'mine':''}">${avatar(m.from)}
       <div class="message">${name}<div class="bubble">${esc(m.text)}</div></div>
       <time>${time(m.sentAt)}</time></article>`;
@@ -103,6 +105,7 @@ async function loadHistory(scroll=true) {
   renderNav();
 }
 async function openPeer(id) {
+  if (!chat(id)) return;
   $('messageSearch').hidden=true;
   $('keyword').value='';
   closeSide();
@@ -118,8 +121,34 @@ async function openPeer(id) {
   try { await loadHistory(); if (innerWidth>740) $('text').focus(); }
   catch(err) { toast(err.message); }
 }
+function removePeers(ids) {
+  for (const id of ids) {
+    drafts.delete(id);
+    localStorage.removeItem(key('read'+id));
+    localStorage.removeItem(key('notified'+id));
+  }
+  for (const [notification,from] of visibleNotices) if (ids.includes(from)) notification.close();
+  if (peer && !ids.includes(peer)) return;
+  hits=[];
+  cursor=0;
+  // Never carry the deleted conversation's draft over to the broadcast composer.
+  if (peer) {
+    peer=0;
+    messages=[];
+    $('text').value=drafts.get(0)||'';
+    $('text').blur();
+    $('messageSearch').hidden=true;
+    $('keyword').value='';
+    $('emojis').hidden=true;
+    $('history').replaceChildren();
+    loadHistory().catch(err=>toast(err.message));
+  } else {
+    drawHistory(nearBottom());
+  }
+}
 function receive(m) {
   const id = m.to===0 ? 0 : m.from===state.me?m.to:m.from;
+  if (!chat(id) || !user(m.from)) return;
   if (!chat(id).last || chat(id).last.id < m.id) chat(id).last = m;
   if (id===peer && !messages.some(x=>x.id===m.id)) {
     const scroll = nearBottom() || m.from===state.me;

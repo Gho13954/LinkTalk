@@ -6,12 +6,28 @@ namespace LinkTalk.Business;
 
 public sealed class NoteBLL(AccountBLL accounts, NoteService notes, ChatService chat)
 {
-    int Owner(string token)
+    NoteEntity[] Access(string token, Func<NoteEntity[], int, NoteEntity[]>? change = null)
     {
-        lock (accounts.Gate) return accounts.Require(token, false).UserId;
+        NoteService.Notebook book;
+        int limit;
+        lock (accounts.Gate)
+        {
+            book = notes.Open(accounts.Require(token, false).UserId);
+            limit = chat.Settings.NoteLimit;
+        }
+        lock (book)
+        {
+            // A deletion between authentication and this lock must never recreate the file.
+            if (book.Removed) throw new RequestError("账号已删除", 401);
+            var entries = book.Read();
+            if (change == null) return entries;
+            var next = change(entries, limit);
+            book.Write(next);
+            return next;
+        }
     }
 
-    public NoteEntity[] List(string token) => notes.List(Owner(token));
+    public NoteEntity[] List(string token) => Access(token);
 
     static NoteEntity Find(NoteEntity[] entries, Guid id, int version)
     {
@@ -22,19 +38,14 @@ public sealed class NoteBLL(AccountBLL accounts, NoteService notes, ChatService 
 
     public NoteEntity Save(string token, SaveNoteParam p)
     {
-        var owner = Owner(token);
         var title = p.Title.Trim();
         if (title.Length > 100 || title.Any(char.IsControl)) throw new RequestError("标题最多 100 字");
         if (title.Length == 0 && string.IsNullOrWhiteSpace(p.Content)) throw new RequestError("请输入笔记内容");
-        var updated = notes.Update(owner, entries =>
+        var updated = Access(token, (entries, limit) =>
         {
             var existing = p.Id is Guid id ? Find(entries, id, p.Version) : null;
-            if (existing == null)
-            {
-                int limit;
-                lock (accounts.Gate) limit = chat.Settings.NoteLimit;
-                if (entries.Length >= limit) throw new RequestError($"笔记已达上限（{limit} 篇）", 409);
-            }
+            if (existing == null && entries.Length >= limit)
+                throw new RequestError($"笔记已达上限（{limit} 篇）", 409);
             var now = DateTimeOffset.UtcNow;
             var saved = new NoteEntity(existing?.Id ?? Guid.NewGuid(), title, p.Content,
                 existing?.CreatedAt ?? now, now, (existing?.Version ?? 0) + 1);
@@ -45,7 +56,7 @@ public sealed class NoteBLL(AccountBLL accounts, NoteService notes, ChatService 
 
     public void Delete(string token, DeleteNoteParam p)
     {
-        notes.Update(Owner(token), entries =>
+        Access(token, (entries, _) =>
         {
             Find(entries, p.Id, p.Version);
             return entries.Where(n => n.Id != p.Id).ToArray();

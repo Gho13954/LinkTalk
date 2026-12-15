@@ -23,6 +23,28 @@ public sealed class FileService : IDisposable
     public IEnumerable<string> Rooms() =>
         Directory.EnumerateFiles(Path.Combine(root, "rooms"), "*.json").Select(p => Path.GetRelativePath(root, p));
 
+    public IEnumerable<string> PrivateRooms(HashSet<int> ids)
+    {
+        // Include unfinished writes, but never select global.json or unrelated files.
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "rooms"), "*-*.json*"))
+        {
+            var file = Path.GetFileName(path);
+            if (file.EndsWith(".tmp", StringComparison.Ordinal)) file = file[..^4];
+            if (!file.EndsWith(".json", StringComparison.Ordinal)) continue;
+            var pair = Path.GetFileNameWithoutExtension(file).Split('-');
+            if (pair.Length == 2 && int.TryParse(pair[0], out var a) && int.TryParse(pair[1], out var b)
+                && (ids.Contains(a) || ids.Contains(b)))
+                yield return Path.Combine("rooms", file);
+        }
+    }
+
+    public void Delete(string name)
+    {
+        var path = Path.Combine(root, name);
+        File.Delete(path + ".tmp");
+        File.Delete(path);
+    }
+
     public T Read<T>(string name, T fallback)
     {
         var path = Path.Combine(root, name);

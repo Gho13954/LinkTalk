@@ -41,6 +41,7 @@ public sealed class AccountBLL(ChatService db)
     // Call under Gate so token validation and the requested mutation form a single operation.
     internal SessionEntity Require(string token, bool? admin = null)
     {
+        db.FinishDeletion();
         var digest = Digest(token);
         var session = db.Sessions.FirstOrDefault(s => s.Hash == digest);
         if (session != null && Valid(session))
@@ -65,6 +66,7 @@ public sealed class AccountBLL(ChatService db)
         var ok = Verify(p.Password, user);
         lock (Gate)
         {
+            db.FinishDeletion();
             if (!ok || user == null || user.Admin != p.Admin || !user.Enabled || !db.Users.Contains(user))
                 throw new RequestError("账号或密码错误");
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -109,6 +111,23 @@ public sealed class AccountBLL(ChatService db)
             var member = db.Users.SingleOrDefault(u => u.Id == p.Id && !u.Admin)
                 ?? throw new RequestError("请选择普通成员");
             ReplacePassword(member, hash);
+        }
+    }
+
+    public void DeleteUsers(string token, DeleteUsersParam p)
+    {
+        lock (Gate)
+        {
+            Require(token, true);
+            var ids = p.Ids.ToHashSet();
+            if (ids.Count == 0 || db.Users.Count(u => !u.Admin && ids.Contains(u.Id)) != ids.Count)
+                throw new RequestError("请选择有效的普通成员");
+            try
+            {
+                db.DeleteUsers(ids);
+                foreach (var id in ids) displaced.Remove(id);
+            }
+            finally { Changed?.Invoke(); }
         }
     }
 
@@ -158,7 +177,7 @@ public sealed class AccountBLL(ChatService db)
                 throw new RequestError("管理员账号不可编辑，请使用修改密码");
             var invalidate = old != null && old.Account != account;
             var now = DateTimeOffset.UtcNow;
-            var user = new UserEntity(old?.Id ?? db.Users.Length + 1, account, name, hash ?? old!.PasswordHash,
+            var user = new UserEntity(old?.Id ?? db.NextUserId, account, name, hash ?? old!.PasswordHash,
                 setup, old?.Enabled ?? true, (old?.Version ?? 0) + (invalidate ? 1 : 0),
                 old == null ? now : old.CreatedAt, now);
             var users = db.Users.Where(u => u.Id != p.Id).Append(user).OrderBy(u => u.Id).ToArray();

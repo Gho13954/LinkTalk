@@ -45,16 +45,18 @@
       <label>账号<input name="account" required maxlength="32" placeholder="请输入账号" autocomplete="{{accountHint}}" autocapitalize="none" spellcheck="false"></label>
       <label>密码<input name="password" type="password" required maxlength="128" placeholder="请输入密码" autocomplete="{{passwordHint}}"></label>
       {{remember}}
-      <div id="loginError" role="alert"></div>
       <button class="primary" type="submit" id="enter">登录</button>
     </form>
   </div>
 </section>
-<dialog id="loginFailure" role="alertdialog" aria-labelledby="failureTitle" aria-describedby="failureMessage">
+<dialog id="messageBox" role="alertdialog" aria-labelledby="messageTitle" aria-describedby="messageBody">
   <form method="dialog">
-    <h2 id="failureTitle"><span data-icon="info"></span><span id="failureLabel">登录失败</span></h2>
-    <p id="failureMessage"></p>
-    <button class="primary" autofocus>确定</button>
+    <h2><span id="messageIcon"></span><span id="messageTitle"></span></h2>
+    <p id="messageBody"></p>
+    <div class="messageActions">
+      <button id="messageCancel" value="cancel">取消</button>
+      <button id="messageAccept" class="primary" value="accept">确定</button>
+    </div>
   </form>
 </dialog>
 {{body}}
@@ -69,7 +71,6 @@
     <label id="currentField">当前密码<input name="currentPassword" type="password" required maxlength="128" autocomplete="current-password"></label>
     <label>新密码<input name="newPassword" type="password" required minlength="6" maxlength="128" autocomplete="new-password"></label>
     <label>确认密码<input name="confirmPassword" type="password" required minlength="6" maxlength="128" autocomplete="new-password"></label>
-    <div id="passwordError" role="alert"></div>
     <button class="primary" data-icon="save">保存</button>
   </form>
 </dialog>

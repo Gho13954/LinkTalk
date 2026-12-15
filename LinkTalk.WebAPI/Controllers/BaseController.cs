@@ -14,7 +14,7 @@ public abstract class BaseController : ControllerBase
     protected async Task StreamEvents(ChatBLL chat, bool admin, CancellationToken cancellation)
     {
         var lifetime = HttpContext.RequestServices.GetRequiredService<IHostApplicationLifetime>();
-        var channel = chat.Connect(Token, admin);
+        var channel = chat.Connect(Token, admin, out var member);
         try
         {
             Response.ContentType = "application/x-ndjson";
@@ -39,6 +39,8 @@ public abstract class BaseController : ControllerBase
                 await Response.WriteAsync(JsonSerializer.Serialize(update, JsonSerializerOptions.Web) + "\n", cancellation);
                 await Response.Body.FlushAsync(cancellation);
             }
+            if (!stop.IsCancellationRequested && chat.Removed(member))
+                await Response.WriteAsync("{\"kind\":\"removed\"}\n", cancellation);
         }
         finally { chat.Disconnect(channel); }
     }

@@ -6,6 +6,7 @@ public record TData<T>(T Data, int Tag = 1, string Message = "", int Total = 0);
 public record LoginParam(string Account, string Password, bool Admin = false);
 public record PasswordParam(string CurrentPassword, string NewPassword);
 public record ResetPasswordParam(int Id, string NewPassword);
+public record DeleteUsersParam(int[] Ids);
 public record UserParam(string Account, string Name, string? Password, bool? Admin = null, int Id = 0);
 public record SendParam(int To, string Text);
 public record SettingsParam(int HistoryLimit, int? NoteLimit = null);

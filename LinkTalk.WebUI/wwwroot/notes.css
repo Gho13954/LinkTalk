@@ -1,3 +1,10 @@
+#newNote:disabled {color:var(--muted);background:transparent;transform:none}
+#exportBox {width:min(350px,92vw)}
+.exportFormats {display:grid;gap:10px}
+.exportFormats button {border:1px solid var(--line);padding:12px 15px;gap:12px}
+.exportFormats button:hover {background:var(--hover);border-color:var(--accent)}
+.exportFormats svg {color:var(--accent)}
+.exportFormats small {margin-left:auto}
 #noteList {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
 .noteRow {width:100%;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;text-align:left;padding:15px 18px;border-left:3px solid transparent}
 .noteRow:hover {background:var(--hover)}
