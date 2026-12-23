@@ -8,7 +8,7 @@ public record PasswordParam(string CurrentPassword, string NewPassword);
 public record ResetPasswordParam(int Id, string NewPassword);
 public record DeleteUsersParam(int[] Ids);
 public record UserParam(string Account, string Name, string? Password, bool? Admin = null, int Id = 0);
-public record SendParam(int To, string Text);
+public record SendParam(int To, string Text, Guid? RequestId = null);
 public record SettingsParam(int HistoryLimit, int? NoteLimit = null);
 public record UserDto(int Id, string Account, string Name, bool Admin, bool Enabled, bool Online,
     DateTimeOffset? CreatedAt, DateTimeOffset? UpdatedAt);

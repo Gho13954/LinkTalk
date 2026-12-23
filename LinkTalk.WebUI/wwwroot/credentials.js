@@ -3,7 +3,8 @@
 // An opt-in credential for this browser profile, never part of a server-side user record.
 // Anyone with access to this profile can use the same autofill and reveal controls.
 function browserCredentials(scope) {
-  const available = window.isSecureContext && !!window.crypto?.subtle && !!window.indexedDB;
+  const subtle = window.crypto?.subtle;
+  const available = !!window.indexedDB && !!window.crypto?.getRandomValues && !!(subtle || window.nacl?.secretbox);
   const ivKey='linktalk.'+scope+'.iv';
   const encoder = new TextEncoder();
   const purpose = encoder.encode('LinkTalk/'+scope);
@@ -29,24 +30,36 @@ function browserCredentials(scope) {
   return {
     available,
     async save(account,password) {
-      const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-      const iv=crypto.getRandomValues(new Uint8Array(12));
       const bytes=encoder.encode(JSON.stringify({account,password}));
-      const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:purpose},key,bytes);
-      await access('readwrite',s=>s.put({key,data},scope));
-      localStorage.setItem(ivKey,JSON.stringify([...iv]));
+      let row, material;
+      if (subtle) {
+        const key=await subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+        material=crypto.getRandomValues(new Uint8Array(12));
+        const data=await subtle.encrypt({name:'AES-GCM',iv:material,additionalData:purpose},key,bytes);
+        row={key,data};
+      } else {
+        // HTTP cannot create a non-extractable CryptoKey. Keep the random key
+        // separate from the ciphertext. Scripts on this origin can read both.
+        const nonce=nacl.randomBytes(nacl.secretbox.nonceLength);
+        material=nacl.randomBytes(nacl.secretbox.keyLength);
+        row={nonce,data:nacl.secretbox(bytes,nonce,material)};
+      }
+      await access('readwrite',s=>s.put(row,scope));
+      localStorage.setItem(ivKey,JSON.stringify([...material]));
     },
     async load() {
       if (!available || !localStorage.getItem(ivKey)) return;
-      const iv=new Uint8Array(JSON.parse(localStorage.getItem(ivKey)));
+      const material=new Uint8Array(JSON.parse(localStorage.getItem(ivKey)));
       const row=await access('readonly',s=>s.get(scope));
       if (!row) return;
-      const data=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:purpose},row.key,row.data);
+      const data=row.nonce ? nacl.secretbox.open(row.data,row.nonce,material) :
+        await subtle.decrypt({name:'AES-GCM',iv:material,additionalData:purpose},row.key,row.data);
+      if (!data) throw Error('无法读取凭据');
       return JSON.parse(new TextDecoder().decode(data));
     },
     async clear() {
       localStorage.removeItem(ivKey);
-      if (available) await access('readwrite',s=>s.delete(scope));
+      if (window.indexedDB) await access('readwrite',s=>s.delete(scope));
     }
   };
 }

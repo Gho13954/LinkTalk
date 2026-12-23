@@ -7,7 +7,7 @@
       <button class="icon selected" id="chats" title="聊天" data-icon="chat"><span>聊天</span></button>
       <button class="icon" id="contacts" title="联系" data-icon="contacts"><span>联系</span></button>
       <button class="icon" id="notes" title="笔记" data-icon="notebook"><span>笔记</span></button>
-      <button class="icon" id="bell" title="桌面通知" data-icon="bell"><span>通知</span></button>
+      <button class="icon" id="bell" title="通知" data-icon="bell"><span>通知</span></button>
       <button class="theme icon" title="切换"></button>
       <button id="profile" popovertarget="profileMenu" aria-label="个人菜单"></button>
     </div>
@@ -58,6 +58,11 @@
         <textarea id="text" rows="2" maxlength="2000" aria-label="消息内容" placeholder="输入消息…"></textarea>
         <div class="tools">
           <button class="icon" type="button" id="smile" data-icon="smile" title="表情"></button>
+          <div id="delivery" hidden>
+            <small id="deliveryStatus" role="status"></small>
+            <button type="button" id="retrySend" hidden>重试</button>
+            <button type="button" id="dismissSend" hidden>放弃</button>
+          </div>
           <small id="length"></small>
           <button class="primary" id="send" data-icon="send">发送</button>
         </div>
@@ -87,6 +92,13 @@
     <button id="exportTxt" data-icon="textFile">纯文本 <small>.txt</small></button>
   </div>
 </dialog>
+<div id="pageNotice" hidden>
+  <button type="button" id="openNotice">
+    <img src="{{brand}}" alt="" width="32" height="32">
+    <span role="status" aria-atomic="true"><b id="pageSender"></b><small id="pageBody"></small></span>
+  </button>
+  <button type="button" id="dismissNotice" class="icon" title="关闭" data-icon="x"></button>
+</div>
 <dialog id="notificationBox" aria-labelledby="notificationTitle">
   <div class="dialogHead"><h2 id="notificationTitle">桌面通知</h2><button type="button" class="icon" id="closeNotice" title="关闭" data-icon="x"></button></div>
   <div class="noticeActions"><span id="noticeStatus" role="status"></span><button class="primary" type="button" id="noticeAction">测试</button></div>

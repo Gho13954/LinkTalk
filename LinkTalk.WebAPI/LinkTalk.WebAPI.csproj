@@ -6,6 +6,7 @@
   </ItemGroup>
   <PropertyGroup>
     <AssemblyName>LinkTalk</AssemblyName>
+    <ApplicationIcon>LinkTalk.ico</ApplicationIcon>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>

@@ -74,7 +74,17 @@ public sealed class ChatBLL
         {
             var me = accounts.Require(token, false).UserId;
             CheckPeer(p.To, true);
-            var msg = db.Append(me, p.To, text);
+            // A lost response can be retried after the message was saved and published.
+            if (p.RequestId is Guid requestId)
+            {
+                var sent = db.History(me, p.To).LastOrDefault(m => m.From == me && m.RequestId == requestId);
+                if (sent != null)
+                {
+                    if (sent.Text != text) throw new RequestError("发送标识冲突", 409);
+                    return sent;
+                }
+            }
+            var msg = db.Append(me, p.To, text, p.RequestId);
             Publish(new("message", msg));
             return msg;
         }

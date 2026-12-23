@@ -163,16 +163,15 @@ async function showLogin() {
   }
   if (remembered && !remembered.available) {
     $('remember').disabled=true;
-    $('rememberLabel').title='请使用 HTTPS 或本机地址';
+    $('rememberLabel').title='请允许浏览器存储本站数据';
   }
   $('auth').hidden=false;
   for (const message of notices) if (message) await showMessage('登录提示',message);
 }
 if (remembered) $('remember').onchange=async e=>{
-  if (!e.target.checked) {
-    try { await remembered.clear(); }
-    catch { await showMessage('登录提示','无法移除保存的密码，请清除本站数据'); }
-  }
+  if (e.target.checked) return;
+  try { await remembered.clear(); }
+  catch { await showMessage('登录提示','无法移除保存的密码，请清除本站数据'); }
 };
 $('login').onsubmit = async e => {
   e.preventDefault();
@@ -254,20 +253,33 @@ $('passwordForm').onsubmit=async e=>{
 };
 
 function permission() {
-  if (!window.isSecureContext || !('Notification' in window)) return 'unsupported';
+  if (!('Notification' in window)) return 'unsupported';
+  // Consult the browser each time, including site permissions managed by Edge.
+  if (!window.isSecureContext && Notification.permission!=='granted') return 'unsupported';
   return Notification.permission;
 }
 const visibleNotices=new Map();
 function notify(m,id) {
-  if (permission()!=='granted') return;
   const display = () => {
     if (!user(m.from) || !token) return;
     if (m.id<=Number(localStorage[key('notified'+id)]||0)) return;
     const title = (id?'':'广播 · ')+user(m.from).name;
-    const notification = new Notification(title,{icon:document.querySelector('link[rel=icon]').href,body:id?'发来一条私信':'发来一条新消息',tag:key('message'+m.id)});
+    const body=id?'发来一条私信':'发来一条新消息';
     localStorage[key('notified'+id)]=m.id;
+    const fallback=()=>{
+      if (token && user(m.from)) pageNotice(title,body,id,m.from);
+    };
+    if (permission()!=='granted') return fallback();
+    let notification;
+    try {
+      notification=new Notification(title,{icon:document.querySelector('link[rel=icon]').href,body,tag:key('message'+m.id)});
+    } catch { return fallback(); }
     visibleNotices.set(notification,m.from);
     notification.onclose=()=>visibleNotices.delete(notification);
+    notification.onerror=()=>{
+      visibleNotices.delete(notification);
+      fallback();
+    };
     notification.onclick = () => {
       window.focus();
       openPeer(id);

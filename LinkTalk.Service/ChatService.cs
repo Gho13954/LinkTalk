@@ -95,11 +95,11 @@ public sealed class ChatService
     public MessageEntity[] History(int me, int peer) => rooms.GetValueOrDefault(Key(me, peer)) ?? [];
     public MessageEntity[][] Snapshot() => rooms.Values.ToArray();
 
-    public MessageEntity Append(int from, int to, string text)
+    public MessageEntity Append(int from, int to, string text, Guid? requestId)
     {
         var now = DateTimeOffset.UtcNow;
         lastId = Math.Max(lastId + 1, now.ToUnixTimeMilliseconds());
-        var msg = new MessageEntity(lastId, from, to, text, now);
+        var msg = new MessageEntity(lastId, from, to, text, now, requestId);
         var next = History(from, to).TakeLast(Settings.HistoryLimit - 1).Append(msg).ToArray();
         var key = Key(from, to);
         files.Save(key, next);

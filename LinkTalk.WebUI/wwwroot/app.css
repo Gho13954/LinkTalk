@@ -35,7 +35,6 @@ input:not([type=checkbox]):focus,#composer:focus-within,.search:focus-within {bo
 input::placeholder,textarea::placeholder {color:var(--muted);opacity:.8}
 label {display:block;font-weight:500}
 label input {display:block;font-weight:400;margin-top:6px}
-label:has([type=checkbox]) {display:flex;align-items:center;gap:9px;cursor:pointer}
 input[type=checkbox] {width:17px;height:17px;accent-color:#2563eb;margin:0}
 #auth {height:100%;overflow:auto;overscroll-behavior:contain;display:grid;place-items:center;padding:60px 20px;background:radial-gradient(ellipse at 50% 35%,var(--surface),var(--canvas) 76%)}
 #auth .theme {position:absolute;right:24px;top:20px}
@@ -98,8 +97,8 @@ dialog::backdrop,#shade {background:#0b1e394d;backdrop-filter:blur(3px)}
 .passwordInput input {padding-right:46px;margin:0}
 .passwordInput .icon {position:absolute;right:4px;top:50%;transform:translateY(-50%)}
 .passwordInput input::-ms-reveal {display:none}
-#rememberLabel {width:fit-content;font-size:14px;font-weight:400;gap:8px}
-#remember {accent-color:var(--accent)}
+#rememberLabel {display:inline-flex;align-self:flex-start;align-items:center;white-space:nowrap;font-size:14px;font-weight:400;cursor:pointer}
+#remember {flex:none;margin-right:8px;padding:0;accent-color:var(--accent);cursor:pointer}
 #remember:disabled {cursor:not-allowed}
 #passwordForm {display:grid;gap:16px}
 #enter {margin-top:0}

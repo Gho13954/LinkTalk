@@ -1,6 +1,7 @@
 'use strict';
-let peer = 0, messages = [], switching = 0, sending = false;
+let peer = 0, messages = [], switching = 0;
 const drafts = new Map();
+const pendingSends = new Map();
 let contactsMode = false;
 const inNotes = () => !$('noteEditor').hidden;
 const displayName = u => u.name + (u.id===state.me?'（我）':'');
@@ -98,6 +99,7 @@ async function loadHistory(scroll=true) {
   const version = ++switching;
   const history = await api('Chat/History?peer='+peer);
   if (version !== switching) return;
+  if (pendingSends.has(peer)) history.forEach(acknowledge);
   const newer = messages.filter(m=>m.id>(history.at(-1)?.id??0));
   messages = history.concat(newer).slice(-state.historyLimit);
   if (messages.length) chat(peer).last = messages.at(-1);
@@ -124,6 +126,7 @@ async function openPeer(id) {
 function removePeers(ids) {
   for (const id of ids) {
     drafts.delete(id);
+    pendingSends.delete(id);
     localStorage.removeItem(key('read'+id));
     localStorage.removeItem(key('notified'+id));
   }
@@ -147,6 +150,7 @@ function removePeers(ids) {
   }
 }
 function receive(m) {
+  acknowledge(m);
   const id = m.to===0 ? 0 : m.from===state.me?m.to:m.from;
   if (!chat(id) || !user(m.from)) return;
   if (!chat(id).last || chat(id).last.id < m.id) chat(id).last = m;
@@ -158,32 +162,73 @@ function receive(m) {
   renderNav();
   if (m.from!==state.me) notify(m,id);
 }
+// The live stream can confirm delivery before the HTTP request finishes.
+function acknowledge(m) {
+  if (m.from!==state.me || !m.requestId || pendingSends.get(m.to)?.requestId!==m.requestId) return;
+  pendingSends.delete(m.to);
+  if (m.to===peer) updateInput();
+}
 function updateInput() {
   const value = $('text').value;
+  const pending=pendingSends.get(peer);
   $('length').textContent = value.length>1800 ? value.length+' / 2000' : '';
-  $('send').disabled = sending || !value.trim() || $('text').disabled;
+  $('send').disabled = !!pending || !value.trim() || $('text').disabled;
+  $('delivery').hidden=!pending;
+  $('deliveryStatus').textContent=!pending?'':pending.failed?'未确认 · '+pending.text:'发送中…';
+  $('deliveryStatus').title=pending?.failed?pending.text:'';
+  $('retrySend').hidden=$('dismissSend').hidden=!pending?.failed;
 }
 $('text').oninput = updateInput;
 $('text').onkeydown = e => {
   if (e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229) {
     e.preventDefault();
-    if (!$('send').disabled) $('composer').requestSubmit();
+    if (!e.repeat && !$('send').disabled) $('composer').requestSubmit();
   }
 };
-$('composer').onsubmit = async e => {
-  e.preventDefault();
-  if ($('send').disabled) return;
-  const to = peer, text = $('text').value;
-  sending = true;
+function sendId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // Plain HTTP on the LAN has getRandomValues but no randomUUID.
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+async function deliver(pending) {
+  const {to,text,requestId}=pending;
+  pending.failed=false;
+  pendingSends.set(to,pending);
   updateInput();
   try {
-    const m = await api('Chat/Send',{to,text});
-    if (to===peer && $('text').value===text) $('text').value = '';
-    if (drafts.get(to)===text) drafts.delete(to);
-    receive(m);
-    $('text').focus();
-  } catch(err) { toast(err.message); }
-  finally { sending = false; updateInput(); }
+    const message=await api('Chat/Send',{to,text,requestId});
+    if (pendingSends.get(to)===pending) receive(message);
+  } catch(err) {
+    if (pendingSends.get(to)!==pending) return;
+    pending.failed=true;
+    if (peer===to) {
+      updateInput();
+      toast(err.message);
+    }
+  }
+}
+$('retrySend').onclick=()=>{
+  const pending=pendingSends.get(peer);
+  if (pending?.failed) deliver(pending);
+};
+$('dismissSend').onclick=()=>{
+  if (!pendingSends.get(peer)?.failed) return;
+  pendingSends.delete(peer);
+  updateInput();
+};
+$('composer').onsubmit = e => {
+  e.preventDefault();
+  const input=$('text');
+  if (input.disabled || pendingSends.has(peer) || !input.value.trim()) return;
+  const pending={to:peer,text:input.value,requestId:sendId()};
+  drafts.delete(peer);
+  input.value='';
+  input.focus();
+  deliver(pending);
 };
 const emojiGroups = {
   常用:'👍 👌 🙏 😊 😂 😅 🤝 👏 ✅ 🎉 💪 ❤️ ☕️ 👀 💡 🚀 👋 🫡 🙌 💯 📌 🔥 ✨ 🌹',
@@ -273,14 +318,44 @@ document.addEventListener('click',e=>{
   if (!e.target.closest('#emojis,#smile')) $('emojis').hidden=true;
 });
 
+let currentNotice;
+function pageNotice(title,body,id,from) {
+  currentNotice?.close();
+  const box=$('pageNotice');
+  let timer;
+  const expire=()=>{
+    clearTimeout(timer);
+    if (!document.hidden) timer=setTimeout(notice.close,6000);
+  };
+  const notice=currentNotice={close() {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange',expire);
+    visibleNotices.delete(notice);
+    box.hidden=true;
+    $('pageSender').textContent=$('pageBody').textContent='';
+    $('openNotice').onclick=$('dismissNotice').onclick=null;
+    currentNotice=null;
+  }};
+  $('pageSender').textContent=title;
+  $('pageBody').textContent=body;
+  $('openNotice').onclick=()=>{
+    notice.close();
+    if (id!==undefined) openPeer(id);
+  };
+  $('dismissNotice').onclick=notice.close;
+  visibleNotices.set(notice,from);
+  box.hidden=false;
+  document.addEventListener('visibilitychange',expire);
+  expire();
+}
 function notificationPanel() {
   const status=permission();
+  $('notificationTitle').textContent=status==='unsupported'?'页内通知':'桌面通知';
   $('noticeStatus').textContent={
-    granted:'已开启',default:'未开启',denied:'请在浏览器网站设置中允许通知',
-    unsupported:'请使用支持通知的浏览器，通过 HTTPS 或本机地址访问'
+    granted:'已开启',default:'未开启',denied:'已使用页内通知，请在浏览器中允许桌面通知',
+    unsupported:'已开启，桌面通知需受信任的地址'
   }[status];
-  $('noticeAction').hidden=status==='denied'||status==='unsupported';
-  $('noticeAction').textContent=status==='granted'?'测试':'开启';
+  $('noticeAction').textContent=status==='default'?'开启':'测试';
 }
 $('bell').onclick=()=>{
   notificationPanel();
@@ -288,7 +363,12 @@ $('bell').onclick=()=>{
 };
 $('closeNotice').onclick=()=>$('notificationBox').close();
 $('noticeAction').onclick=async()=>{
+  const testPage=()=>{
+    $('notificationBox').close();
+    pageNotice('LinkTalk','已发送');
+  };
   try {
+    if (['unsupported','denied'].includes(permission())) return testPage();
     if (permission()==='default') await Notification.requestPermission();
     notificationPanel();
     if (permission()!=='granted') return;
